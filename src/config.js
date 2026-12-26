@@ -18,6 +18,7 @@ export const config = {
   mongoUri: (env.MONGODB_URI || '').trim(),
   dbName: env.MONGODB_DB || 'newsbuddy',
   cloudinary: cloudinary ? { key: cloudinary[1], secret: cloudinary[2], cloud: cloudinary[3] } : null,
+  social: [['Instagram', 'https://www.instagram.com/new.sbuddy/'], ['Facebook', 'https://www.facebook.com/Newsbuddyfb']],
   minWords: 300,
   fetchMinutes: 30,
 };

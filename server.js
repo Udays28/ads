@@ -43,7 +43,7 @@ async function handle(req) {
   }
   const lang = url.pathname.startsWith('/hi') ? 'hi' : 'en';
   if (method === 'POST') return /^\/(en|hi)\/contact$/.test(url.pathname) ? contact(lang, form) : notFound(lang);
-  if (['/style.css', '/site.js', '/logo.png', '/icon.png'].includes(url.pathname)) return file(`public${url.pathname}`);
+  if (['/style.css', '/site.js', '/admin.css', '/admin.js', '/logo.png', '/icon.png'].includes(url.pathname)) return file(`public${url.pathname}`);
   return (await publicRoute(url)) || notFound(lang);
 }
 

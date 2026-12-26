@@ -93,7 +93,7 @@ async function article(lang, slug) {
     mainEntityOfPage: address,
     ...(absolute ? { image: [absolute] } : {}),
     author: { '@type': 'Person', name: p.author },
-    publisher: { '@type': 'Organization', name: config.siteName, logo: { '@type': 'ImageObject', url: `${config.siteUrl}/logo.png` } },
+    publisher: { '@type': 'Organization', name: config.siteName, sameAs: config.social.map(([, href]) => href), logo: { '@type': 'ImageObject', url: `${config.siteUrl}/logo.png` } },
   }).replace(/</g, '\\u003c');
   const sources = p.sources.split(/\s+/).filter((u) => /^https?:\/\//.test(u) && safeUrl(u));
   const u = encodeURIComponent(address);

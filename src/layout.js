@@ -43,6 +43,9 @@ async function ticker(lang) {
 <div class="track"><div class="slide" style="--time:${rows.length * 9}s">${items(false)}${items(true)}</div></div></div></div>`;
 }
 
+const socialLinks = () => config.social.map(([name, href]) =>
+  `<a href="${href}" target="_blank" rel="noopener noreferrer me">${name}</a>`).join('');
+
 export async function layout({ lang = 'en', title, description = '', path, body, alternates = [], head = '', noindex = false, ads = true }) {
   const t = UI[lang];
   const other = lang === 'en' ? 'hi' : 'en';
@@ -81,6 +84,7 @@ ${head}
 <div class="topbar"><div class="wrap"><span>${today}</span><span class="tools">
 <a href="${esc(encodeURI(otherPath))}" lang="${other}">${t.other}</a>
 <a href="/${lang}/feed.xml">${t.follow}</a>
+${socialLinks()}
 <button type="button" id="theme" aria-label="${t.theme}" title="${t.theme}">◐</button></span></div></div>
 <header class="masthead"><div class="wrap">
 <a class="logo" href="/${lang}/"><img src="/logo.png" width="640" height="352" alt="${esc(config.siteName)}"></a>
@@ -91,7 +95,7 @@ ${head}
 ${await ticker(lang)}
 <main id="content" class="wrap">${body}</main>
 <footer><div class="wrap cols">
-<div><a href="/${lang}/"><img src="/logo.png" width="640" height="352" alt="${esc(config.siteName)}"></a><p>${t.tagline}.</p></div>
+<div><a href="/${lang}/"><img src="/logo.png" width="640" height="352" alt="${esc(config.siteName)}"></a><p>${t.tagline}.</p><p class="social">${socialLinks()}</p></div>
 <div><h2>${t.sections}</h2>${sections}</div>
 <div><h2>${t.company}</h2>${Object.entries(FOOTER_PAGES).map(([k, p]) => `<a href="/${lang}/${k}">${p[lang]}</a>`).join('')}</div>
 </div>
