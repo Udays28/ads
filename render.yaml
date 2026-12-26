@@ -1,0 +1,32 @@
+# Render Blueprint. The disk keeps stories, images and messages between deploys; it needs a paid plan.
+services:
+  - type: web
+    name: newsbuddy
+    runtime: node
+    plan: 0.5c-512mb
+    region: singapore
+    buildCommand: npm test
+    startCommand: node server.js
+    healthCheckPath: /robots.txt
+    disk:
+      name: newsbuddy-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: DATA_DIR
+        value: /var/data
+      - key: SITE_NAME
+        value: NewsBuddy
+      - key: OWNER_NAME
+        sync: false
+      - key: OWNER_LOCATION
+        sync: false
+      - key: CONTACT_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        generateValue: true
+      - key: ADSENSE_CLIENT
+        sync: false
+      # Set to https://yourdomain.com once you connect a domain.
+      - key: SITE_URL
+        sync: false
