@@ -1,30 +1,29 @@
 # NewsBuddy
 
 A bilingual (English and Hindi) India news blog. Headlines are collected automatically into a
-private queue; a person writes and publishes each story. Needs Node 24+, no packages.
+private queue; a person writes and publishes each story. Needs Node 24+, a MongoDB database and,
+for image uploads, a Cloudinary account.
 
 ## Run
 
 1. `cp .env.example .env` and fill it in.
-2. `npm start`
-3. Site: http://localhost:3001 — admin: http://localhost:3001/admin
+2. `npm install`
+3. `npm start`
+4. Site: http://localhost:3001 — admin: http://localhost:3001/admin
 
 `npm test` runs the checks.
 
 ## Deploy on Render
 
-1. `npm run export` (copies your stories and images into `seed/`).
-2. Push this folder to a GitHub repository. `.env` and `data/` are not uploaded.
-3. In Render: New > Blueprint > pick the repository. It reads `render.yaml`.
-4. Enter `OWNER_NAME`, `OWNER_LOCATION` and `CONTACT_EMAIL`. Leave `ADSENSE_CLIENT` and `SITE_URL` empty for now.
-5. After the deploy, find `ADMIN_PASSWORD` under the service's Environment tab.
-6. To use your own domain, add it under Settings > Custom Domains, then set `SITE_URL`.
+1. Create a MongoDB Atlas cluster and a database user. Under Network Access, allow Render's
+   outbound addresses (shown on the Render service under Connect > Outbound).
+2. Copy your Cloudinary "API environment variable".
+3. In Render: New > Blueprint > pick the repository, and enter the values it asks for.
+   For a manual Web Service use build command `npm ci && npm test`, start command `node server.js`.
+4. To use your own domain, add it under Settings > Custom Domains, then set `SITE_URL`.
 
-The plan and disk in `render.yaml` are paid. A free service has no disk, so it would lose new
-stories and messages at every restart.
-
-`seed/` is read only when the server's database is empty. After the first deploy, write and edit
-stories in the live site's admin; changes made on your computer are not copied over.
+An empty database is filled from `seed/posts.json` on first start. `npm run export` refreshes that
+file from your database.
 
 ## Before applying to AdSense
 

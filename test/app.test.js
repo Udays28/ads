@@ -1,12 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { createHash } from 'node:crypto';
 
-process.env.DATA_DIR = mkdtempSync(`${tmpdir()}/nb-`);
 const { markdown, slugify, wordCount } = await import('../src/util.js');
 const { parseFeed } = await import('../src/feeds.js');
 const { publishErrors } = await import('../src/admin.js');
+const { sign } = await import('../src/cloudinary.js');
 
 test('markdown escapes HTML and unsafe links', () => {
   const out = markdown('<script>x</script> [a](javascript:alert(1))');
@@ -30,4 +29,9 @@ test('thin or copied posts cannot be published', () => {
   const good = { ...base, title: 'My own', body: 'word '.repeat(300), summary: 's', author: 'a', sources: 'https://x.test' };
   assert.deepEqual(publishErrors(good, '1'), []);
   assert.equal(publishErrors({ ...good, sources: 'https://news.google.com/rss/articles/x' }, '1').length, 1);
+});
+
+test('Cloudinary requests are signed over sorted parameters', () => {
+  // SHA-1 of "folder=a&timestamp=1secret"
+  assert.equal(sign({ timestamp: 1, folder: 'a' }, 'secret'), createHash('sha1').update('folder=a&timestamp=1secret').digest('hex'));
 });

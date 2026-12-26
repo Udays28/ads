@@ -1,5 +1,5 @@
 import { config, CATEGORIES } from './config.js';
-import { all } from './db.js';
+import { find, LIVE } from './db.js';
 import { esc } from './util.js';
 
 export const UI = {
@@ -29,12 +29,13 @@ export const FOOTER_PAGES = {
   disclaimer: { en: 'Disclaimer', hi: 'अस्वीकरण' },
 };
 
-function ticker(lang) {
+async function ticker(lang) {
   const t = UI[lang];
   const day = new Date(Date.now() - 864e5).toISOString();
-  let rows = all("SELECT title, slug FROM posts WHERE status = 'published' AND lang = ? AND breaking = 1 AND published_at > ? ORDER BY published_at DESC LIMIT 6", lang, day);
+  const latest = (extra) => find('posts', { ...LIVE, lang, ...extra }, { published_at: -1 }, 6);
+  let rows = await latest({ breaking: 1, published_at: { $gt: day } });
   const breaking = rows.length > 0;
-  if (!breaking) rows = all("SELECT title, slug FROM posts WHERE status = 'published' AND lang = ? ORDER BY published_at DESC LIMIT 6", lang);
+  if (!breaking) rows = await latest({});
   if (!rows.length) return '';
   const items = (copy) => `<ul${copy ? ' aria-hidden="true"' : ''}>${rows.map((p) =>
     `<li><a href="/${lang}/news/${esc(encodeURI(p.slug))}"${copy ? ' tabindex="-1"' : ''}>${esc(p.title)}</a></li>`).join('')}</ul>`;
@@ -42,7 +43,7 @@ function ticker(lang) {
 <div class="track"><div class="slide" style="--time:${rows.length * 9}s">${items(false)}${items(true)}</div></div></div></div>`;
 }
 
-export function layout({ lang = 'en', title, description = '', path, body, alternates = [], head = '', noindex = false, ads = true }) {
+export async function layout({ lang = 'en', title, description = '', path, body, alternates = [], head = '', noindex = false, ads = true }) {
   const t = UI[lang];
   const other = lang === 'en' ? 'hi' : 'en';
   const otherPath = alternates.find((a) => a.lang === other)?.path ?? `/${other}/`;
@@ -87,7 +88,7 @@ ${head}
 <form action="/${lang}/search" role="search"><input name="q" type="search" placeholder="${t.search}" aria-label="${t.search}"><button aria-label="${t.search}">⌕</button></form>
 </div></header>
 <nav class="mainnav"><div class="wrap">${navLink(`/${lang}/`, t.home)}${sections}</div></nav>
-${ticker(lang)}
+${await ticker(lang)}
 <main id="content" class="wrap">${body}</main>
 <footer><div class="wrap cols">
 <div><a href="/${lang}/"><img src="/logo.png" width="640" height="352" alt="${esc(config.siteName)}"></a><p>${t.tagline}.</p></div>

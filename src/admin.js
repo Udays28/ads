@@ -1,7 +1,7 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import { writeFileSync } from 'node:fs';
 import { config, CATEGORIES, LANGS } from './config.js';
-import { all, one, run } from './db.js';
+import { col, find, nextId, LIVE } from './db.js';
+import { uploadImage } from './cloudinary.js';
 import { fetchLeads } from './feeds.js';
 import { esc, slugify, wordCount, safeUrl } from './util.js';
 import { html, redirect } from './http.js';
@@ -29,9 +29,9 @@ ${config.adminPassword.length < 12 ? '<p class="notice">Set ADMIN_PASSWORD (12+ 
 
 const hidden = (csrf) => `<input type="hidden" name="csrf" value="${csrf}">`;
 
-function queue(url, csrf) {
+async function queue(url, csrf) {
   const lang = LANGS.includes(url.searchParams.get('lang')) ? url.searchParams.get('lang') : 'en';
-  const leads = all("SELECT * FROM leads WHERE state = 'new' AND lang = ? ORDER BY seen_at DESC, id LIMIT 90", lang);
+  const leads = await find('leads', { state: 'new', lang }, { seen_at: -1, id: 1 }, 90);
   return shell('Headlines to cover', `
 <p>Private list of ideas, never shown to visitors. Open the source, check the facts, and write the story in your own words.</p>
 <p>${LANGS.map((l) => `<a href="?lang=${l}">${l === lang ? `<strong>${l.toUpperCase()}</strong>` : l.toUpperCase()}</a>`).join(' · ')}</p>
@@ -46,12 +46,12 @@ ${url.searchParams.has('added') ? `<p class="notice">${Number(url.searchParams.g
 const EMPTY = { id: '', lang: 'en', category: 'india', title: '', summary: '', body: '', image: '', image_alt: '', image_credit: '',
   sources: '', author: '', source_title: '', translation_of: '', status: 'draft' };
 
-function editor(post, csrf, errors = [], saved = false) {
+async function editor(post, csrf, errors = [], saved = false) {
   const p = { ...EMPTY, author: config.ownerName, ...post };
   const field = (name, label, extra = '') => `<label>${label}<input name="${name}" value="${esc(p[name])}" ${extra}></label>`;
   const select = (name, label, options) => `<label>${label}<select name="${name}">${options.map(([v, t]) =>
     `<option value="${v}"${String(p[name] ?? '') === String(v) ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
-  const originals = all('SELECT id, title, lang FROM posts WHERE translation_of IS NULL AND id != ? ORDER BY id DESC LIMIT 100', p.id || 0);
+  const originals = await find('posts', { translation_of: null, id: { $ne: Number(p.id) || 0 } }, { id: -1 }, 100);
   return shell(p.id ? 'Edit post' : 'New post', `
 ${errors.length ? `<div class="notice"><strong>Saved as draft, not published:</strong><ul>${errors.map((e) => `<li>${esc(e)}</li>`).join('')}</ul></div>` : ''}
 ${saved ? '<p class="notice">Saved.</p>' : ''}
@@ -65,6 +65,7 @@ ${field('summary', 'Summary (1–2 sentences)', 'maxlength="300"')}
 <label>Story (at least ${config.minWords} words. Blank line between paragraphs, ## subheading, - list, [text](https://link))<textarea name="body" rows="20">${esc(p.body)}</textarea></label>
 <label>Source links (one per line)<textarea name="sources" rows="3">${esc(p.sources)}</textarea></label>
 ${field('author', 'Author name')}
+${config.cloudinary ? '' : '<p class="notice">Image upload is off: set CLOUDINARY_URL.</p>'}
 <label>Upload image (JPG, PNG or WebP, under 3 MB; only images you may use)<input type="file" name="upload" accept="image/jpeg,image/png,image/webp"></label>
 ${field('image', 'or image address')}${field('image_alt', 'Image description')}${field('image_credit', 'Image credit and licence')}
 ${select('translation_of', 'Translation of (optional)', [['', '—'], ...originals.map((o) => [o.id, `[${o.lang}] ${o.title}`])])}
@@ -92,15 +93,19 @@ export function publishErrors(p, checked) {
 }
 
 async function saveImage(file) {
-  if (!file || typeof file === 'string' || !file.size) return '';
+  if (!file || typeof file === 'string' || !file.size) return {};
   const buf = Buffer.from(await file.arrayBuffer());
-  const ext = buf.subarray(0, 3).toString('hex') === 'ffd8ff' ? 'jpg'
-    : buf.subarray(0, 4).toString('hex') === '89504e47' ? 'png'
-    : buf.subarray(8, 12).toString() === 'WEBP' ? 'webp' : '';
-  if (!ext || buf.length > 3e6) return '';
-  const name = `${randomBytes(12).toString('hex')}.${ext}`;
-  writeFileSync(`${config.dataDir}/uploads/${name}`, buf);
-  return `/uploads/${name}`;
+  const type = buf.subarray(0, 3).toString('hex') === 'ffd8ff' ? 'image/jpeg'
+    : buf.subarray(0, 4).toString('hex') === '89504e47' ? 'image/png'
+    : buf.subarray(8, 12).toString() === 'WEBP' ? 'image/webp' : '';
+  if (!type || buf.length > 3e6) return { error: 'Image not uploaded: use a JPG, PNG or WebP under 3 MB.' };
+  if (!config.cloudinary) return { error: 'Image not uploaded: CLOUDINARY_URL is not set.' };
+  try {
+    return { url: await uploadImage(buf, type) };
+  } catch (e) {
+    console.error('Cloudinary upload failed:', e.message);
+    return { error: `Image not uploaded: ${e.message}` };
+  }
 }
 
 async function save(form, csrf) {
@@ -108,8 +113,8 @@ async function save(form, csrf) {
   const id = Number(get('id')) || null;
   const action = get('action');
   if (action === 'delete' && id) {
-    run('UPDATE posts SET translation_of = NULL WHERE translation_of = ?', id);
-    run('DELETE FROM posts WHERE id = ?', id);
+    await col('posts').updateMany({ translation_of: id }, { $set: { translation_of: null } });
+    await col('posts').deleteOne({ id });
     return redirect('/admin/posts');
   }
   const p = Object.fromEntries(['title', 'summary', 'body', 'image', 'image_alt', 'image_credit', 'sources', 'author', 'source_title']
@@ -119,11 +124,13 @@ async function save(form, csrf) {
   p.translation_of = Number(get('translation_of')) || null;
   p.featured = form.get('featured') ? 1 : 0;
   p.breaking = form.get('breaking') ? 1 : 0;
-  p.image = (await saveImage(form.get('upload'))) || p.image;
+  const upload = await saveImage(form.get('upload'));
+  p.image = upload.url || p.image;
   if (!p.title) return editor({ ...p, id }, csrf, ['Add a headline.']);
 
-  const old = id ? one('SELECT * FROM posts WHERE id = ?', id) : null;
+  const old = id ? await col('posts').findOne({ id }) : null;
   const errors = action === 'publish' ? publishErrors(p, form.get('checked')) : [];
+  if (upload.error) errors.push(upload.error);
   const status = action === 'publish' && !errors.length ? 'published' : 'draft';
   // A live post that fails a check keeps its published version untouched.
   if (errors.length && old?.status === 'published')
@@ -131,19 +138,18 @@ async function save(form, csrf) {
 
   const now = new Date().toISOString();
   let slug = old?.published_at ? old.slug : slugify(p.title); // published addresses never change
-  if (one('SELECT 1 FROM posts WHERE lang = ? AND slug = ? AND id != ?', p.lang, slug, id || 0))
+  if (await col('posts').findOne({ lang: p.lang, slug, id: { $ne: id || 0 } }))
     slug += `-${randomBytes(3).toString('hex')}`;
   const row = { ...p, slug, status, updated_at: now, published_at: old?.published_at ?? (status === 'published' ? now : null) };
-  const keys = Object.keys(row);
-  const newId = old
-    ? (run(`UPDATE posts SET ${keys.map((k) => `${k} = ?`).join(', ')} WHERE id = ?`, ...keys.map((k) => row[k]), id), id)
-    : Number(run(`INSERT INTO posts (${keys}) VALUES (${keys.map(() => '?')})`, ...keys.map((k) => row[k])).lastInsertRowid);
+  const newId = old ? id : await nextId('posts');
+  if (old) await col('posts').updateOne({ id }, { $set: row });
+  else await col('posts').insertOne({ id: newId, ...row, views: 0 });
   if (errors.length) return editor({ ...row, id: newId }, csrf, errors);
   return redirect(`/admin/edit?id=${newId}&saved=1`);
 }
 
-function checklist() {
-  const count = one("SELECT COUNT(*) n FROM posts WHERE status = 'published'").n;
+async function checklist() {
+  const count = await col('posts').countDocuments(LIVE);
   const items = [
     ['Owner name set', !!config.ownerName], ['Contact email set', !!config.email],
     ['Own domain with https in SITE_URL', /^https:\/\/(?!localhost)/.test(config.siteUrl)],
@@ -179,24 +185,24 @@ export async function adminRoute(req, url, form) {
       return redirect(`/admin?added=${added}&failed=${errors.length}`);
     }
     if (path === '/admin/dismiss') {
-      run("UPDATE leads SET state = 'dismissed' WHERE id = ?", Number(form.get('id')));
+      await col('leads').updateOne({ id: Number(form.get('id')) }, { $set: { state: 'dismissed' } });
       return redirect('/admin');
     }
     return null;
   }
   if (path === '/admin') return queue(url, s.csrf);
   if (path === '/admin/edit') {
-    const lead = url.searchParams.has('lead') && one('SELECT * FROM leads WHERE id = ?', Number(url.searchParams.get('lead')));
+    const lead = url.searchParams.has('lead') && await col('leads').findOne({ id: Number(url.searchParams.get('lead')) });
     if (lead) return editor({ lang: lead.lang, category: lead.category, source_title: lead.title, lead_link: lead.link }, s.csrf);
-    const post = url.searchParams.has('id') ? one('SELECT * FROM posts WHERE id = ?', Number(url.searchParams.get('id'))) : {};
+    const post = url.searchParams.has('id') ? await col('posts').findOne({ id: Number(url.searchParams.get('id')) }) : {};
     return post ? editor(post, s.csrf, [], url.searchParams.has('saved')) : null;
   }
   if (path === '/admin/posts') {
-    return shell('Posts', `<ul class="list">${all('SELECT * FROM posts ORDER BY updated_at DESC LIMIT 200').map((p) =>
+    return shell('Posts', `<ul class="list">${(await find('posts', {}, { updated_at: -1 }, 200)).map((p) =>
       `<li><span class="meta">${p.status} · ${p.lang} · ${CATEGORIES[p.category].en}</span><a href="/admin/edit?id=${p.id}">${esc(p.title)}</a></li>`).join('') || '<li>No posts yet.</li>'}</ul>`);
   }
   if (path === '/admin/messages') {
-    return shell('Messages', `<ul class="list">${all('SELECT * FROM messages ORDER BY id DESC LIMIT 200').map((m) =>
+    return shell('Messages', `<ul class="list">${(await find('messages', {}, { id: -1 }, 200)).map((m) =>
       `<li><span class="meta">${esc(m.name)} · ${esc(m.email)} · ${esc(m.sent_at.slice(0, 10))}</span>${esc(m.body)}</li>`).join('') || '<li>No messages.</li>'}</ul>`);
   }
   if (path === '/admin/checklist') return checklist();

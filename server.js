@@ -1,11 +1,12 @@
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { config } from './src/config.js';
+import { connect } from './src/db.js';
 import { fetchLeads } from './src/feeds.js';
 import { publicRoute, contact, notFound } from './src/public.js';
 import { adminRoute } from './src/admin.js';
 
-const TYPES = { css: 'text/css', js: 'text/javascript; charset=utf-8', jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
+const TYPES = { css: 'text/css', js: 'text/javascript; charset=utf-8', png: 'image/png' };
 
 async function file(path) {
   try {
@@ -43,9 +44,7 @@ async function handle(req) {
   const lang = url.pathname.startsWith('/hi') ? 'hi' : 'en';
   if (method === 'POST') return /^\/(en|hi)\/contact$/.test(url.pathname) ? contact(lang, form) : notFound(lang);
   if (['/style.css', '/site.js', '/logo.png', '/icon.png'].includes(url.pathname)) return file(`public${url.pathname}`);
-  const upload = url.pathname.match(/^\/uploads\/([a-f0-9]{24}\.(?:jpg|png|webp))$/)?.[1];
-  if (upload) return (await file(`${config.dataDir}/uploads/${upload}`)) || notFound();
-  return publicRoute(url) || notFound(lang);
+  return (await publicRoute(url)) || notFound(lang);
 }
 
 export const server = createServer(async (req, res) => {
@@ -64,10 +63,18 @@ export const server = createServer(async (req, res) => {
   }
 });
 
+try {
+  await connect();
+} catch (e) {
+  console.error(`Could not connect to MongoDB: ${e.message.replace(/\/\/[^@\s]+@/g, '//***@')}`);
+  process.exit(1);
+}
+
 server.listen(config.port, () => {
   console.log(`${config.siteName} running at ${config.siteUrl} (port ${config.port})`);
   if (process.env.NO_FETCH) return;
-  const tick = () => fetchLeads().then((r) => console.log(`Headlines: ${r.added} new, ${r.errors.length} feeds failed`));
+  const tick = () => fetchLeads().then((r) => console.log(`Headlines: ${r.added} new, ${r.errors.length} feeds failed`))
+    .catch((e) => console.error('Headline fetch failed:', e.message));
   tick();
   setInterval(tick, config.fetchMinutes * 60e3).unref();
 });

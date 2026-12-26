@@ -1,20 +1,18 @@
-# Render Blueprint. The disk keeps stories, images and messages between deploys; it needs a paid plan.
+# Render Blueprint. Stories and messages live in MongoDB and images in Cloudinary, so no disk is needed.
 services:
   - type: web
     name: newsbuddy
     runtime: node
     plan: 0.5c-512mb
     region: singapore
-    buildCommand: npm test
+    buildCommand: npm ci && npm test
     startCommand: node server.js
     healthCheckPath: /robots.txt
-    disk:
-      name: newsbuddy-data
-      mountPath: /var/data
-      sizeGB: 1
     envVars:
-      - key: DATA_DIR
-        value: /var/data
+      - key: MONGODB_URI
+        sync: false
+      - key: CLOUDINARY_URL
+        sync: false
       - key: SITE_NAME
         value: NewsBuddy
       - key: OWNER_NAME

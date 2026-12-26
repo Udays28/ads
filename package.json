@@ -10,5 +10,8 @@
     "start": "node server.js",
     "test": "node --test",
     "export": "node scripts/export.js"
+  },
+  "dependencies": {
+    "mongodb": "^8.0.0"
   }
 }

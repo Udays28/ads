@@ -1,5 +1,5 @@
 import { CATEGORIES, LANGS } from './config.js';
-import { run } from './db.js';
+import { col, nextId } from './db.js';
 
 const decode = (s) => s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
   .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
@@ -30,15 +30,15 @@ export async function fetchLeads() {
         const res = await fetch(feedUrl(lang, category), { signal: AbortSignal.timeout(15000) });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         for (const i of parseFeed(await res.text()).slice(0, 15)) {
-          added += Number(run(
-            'INSERT OR IGNORE INTO leads (lang, category, title, link, publisher, seen_at) VALUES (?,?,?,?,?,?)',
-            lang, category, i.title, i.link, i.publisher, new Date().toISOString()).changes);
+          if (await col('leads').findOne({ link: i.link })) continue;
+          await col('leads').insertOne({ id: await nextId('leads'), lang, category, ...i, seen_at: new Date().toISOString(), state: 'new' });
+          added++;
         }
       } catch (e) {
         errors.push(`${lang}/${category}: ${e.message}`);
       }
     }
   }
-  run("DELETE FROM leads WHERE seen_at < ?", new Date(Date.now() - 3 * 864e5).toISOString());
+  await col('leads').deleteMany({ seen_at: { $lt: new Date(Date.now() - 3 * 864e5).toISOString() } });
   return { added, errors };
 }

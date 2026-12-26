@@ -6,7 +6,7 @@ export const slugify = (s) => String(s).normalize('NFC').toLowerCase()
 
 export const wordCount = (s) => (String(s).replace(/https?:\/\/\S+/g, '').match(/[\p{L}\p{N}][\p{L}\p{M}\p{N}'’-]*/gu) || []).length;
 
-export const safeUrl = (u) => /^(https?:\/\/|\/uploads\/)[^\s"'<>]+$/i.test(u || '') ? u : '';
+export const safeUrl = (u) => /^https?:\/\/[^\s"'<>]+$/i.test(u || '') ? u : '';
 
 // Small, safe Markdown subset: headings, lists, quotes, bold, links.
 export function markdown(src) {

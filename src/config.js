@@ -3,6 +3,9 @@ import { existsSync } from 'node:fs';
 if (existsSync('.env')) process.loadEnvFile('.env');
 const env = process.env;
 
+// cloudinary://API_KEY:API_SECRET@CLOUD_NAME, as shown on the Cloudinary dashboard.
+const cloudinary = (env.CLOUDINARY_URL || '').trim().match(/^cloudinary:\/\/([^:]+):([^@]+)@([\w-]+)$/);
+
 export const config = {
   siteUrl: (env.SITE_URL || env.RENDER_EXTERNAL_URL || 'http://localhost:3000').replace(/\/+$/, ''),
   siteName: env.SITE_NAME || 'NewsBuddy',
@@ -12,7 +15,9 @@ export const config = {
   adminPassword: env.ADMIN_PASSWORD || '',
   adsense: /^ca-pub-\d{10,20}$/.test(env.ADSENSE_CLIENT || '') ? env.ADSENSE_CLIENT : '',
   port: Number(env.PORT || 3000),
-  dataDir: env.DATA_DIR || 'data',
+  mongoUri: (env.MONGODB_URI || '').trim(),
+  dbName: env.MONGODB_DB || 'newsbuddy',
+  cloudinary: cloudinary ? { key: cloudinary[1], secret: cloudinary[2], cloud: cloudinary[3] } : null,
   minWords: 300,
   fetchMinutes: 30,
 };
