@@ -9,14 +9,20 @@ export const UI = {
     breaking: 'Breaking', headlines: 'Latest', popular: 'Most read', more: 'View all', read: 'min read',
     share: 'Share', copy: 'Copy link', copied: 'Copied', theme: 'Switch light or dark mode', top: 'Back to top',
     welcome: 'Welcome to NewsBuddy', soon: 'Clear, sourced stories about India and the world. Our first reports are on the way.',
-    sections: 'Sections', company: 'About', follow: 'RSS feed', skip: 'Skip to content' },
+    sections: 'Sections', company: 'About', follow: 'RSS feed', skip: 'Skip to content',
+    hello: 'Hello, reader', greetings: 'Good morning|Good afternoon|Good evening|Up late?', headlineA: 'Today’s news,', headlineB: 'in plain words.',
+    brief: 'The Buddy Brief', briefHint: 'Tap a circle. Catch up in under a minute.', surprise: 'Surprise me', full: 'Read the full story', close: 'Close',
+    quick: 'In short', listen: 'Listen to this story', stop: 'Stop listening' },
   hi: { home: 'होम', latest: 'ताज़ा खबरें', none: 'यहाँ अभी कोई खबर प्रकाशित नहीं हुई है।', sources: 'स्रोत', by: 'लेखक',
     updated: 'अपडेट', related: 'संबंधित खबरें', search: 'खबर खोजें', older: 'पुरानी', newer: 'नई',
     notfound: 'पेज नहीं मिला', other: 'English', tagline: 'भारत की खबरें, आसान भाषा में',
     breaking: 'ब्रेकिंग', headlines: 'ताज़ा', popular: 'सबसे ज़्यादा पढ़ी गईं', more: 'सभी देखें', read: 'मिनट में पढ़ें',
     share: 'शेयर करें', copy: 'लिंक कॉपी करें', copied: 'कॉपी हो गया', theme: 'लाइट या डार्क मोड बदलें', top: 'ऊपर जाएँ',
     welcome: 'NewsBuddy में आपका स्वागत है', soon: 'भारत और दुनिया की खबरें, आसान भाषा में और स्रोतों के साथ। हमारी पहली रिपोर्ट जल्द आ रही हैं।',
-    sections: 'सेक्शन', company: 'हमारे बारे में', follow: 'RSS फ़ीड', skip: 'मुख्य सामग्री पर जाएँ' },
+    sections: 'सेक्शन', company: 'हमारे बारे में', follow: 'RSS फ़ीड', skip: 'मुख्य सामग्री पर जाएँ',
+    hello: 'नमस्ते', greetings: 'सुप्रभात|नमस्कार|शुभ संध्या|देर रात तक जागे हैं?', headlineA: 'आज की खबरें,', headlineB: 'आसान भाषा में।',
+    brief: 'बडी ब्रीफ़', briefHint: 'गोले पर टैप करें, एक मिनट में खबरें जानें।', surprise: 'कुछ भी पढ़ें', full: 'पूरी खबर पढ़ें', close: 'बंद करें',
+    quick: 'संक्षेप में', listen: 'खबर सुनें', stop: 'सुनना बंद करें' },
 };
 
 export const FOOTER_PAGES = {
@@ -74,8 +80,8 @@ ${head.includes('og:image') ? '' : `<meta property="og:image" content="${esc(con
 <link rel="alternate" type="application/rss+xml" title="${esc(config.siteName)}" href="/${lang}/feed.xml">
 <link rel="icon" href="/icon.png" type="image/png">
 <link rel="apple-touch-icon" href="/icon.png">
-<link rel="stylesheet" href="/style.css">
-<script src="/site.js"></script>
+<link rel="stylesheet" href="/style.css?v=2">
+<script src="/site.js?v=2"></script>
 ${ads && !noindex && config.adsense ? `<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${config.adsense}" crossorigin="anonymous"></script>` : ''}
 ${head}
 </head>

@@ -9,11 +9,11 @@ const PER_PAGE = 12;
 const postPath = (p) => `/${p.lang}/news/${p.slug}`;
 const href = (p) => esc(encodeURI(postPath(p)));
 
-const picture = (p, eager = false) => safeUrl(p.image)
-  ? `<a class="thumb" href="${href(p)}" tabindex="-1" aria-hidden="true"><img src="${esc(p.image)}" alt="" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'}></a>`
-  : '';
+const picture = (p, eager = false) => `<a class="thumb${safeUrl(p.image) ? '' : ' cover'}" href="${href(p)}" tabindex="-1" aria-hidden="true">${safeUrl(p.image)
+  ? `<img src="${esc(p.image)}" alt="" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'}>`
+  : `<b>${CATEGORIES[p.category][p.lang]}</b>`}</a>`;
 
-const card = (p, { kind = '', summary = true, level = 3, eager = false } = {}) => `<article class="card ${kind}">
+const card = (p, { kind = '', summary = true, level = 3, eager = false } = {}) => `<article class="card c-${p.category} ${kind}">
 ${picture(p, eager)}
 <div><p class="kicker">${CATEGORIES[p.category][p.lang]}</p>
 <h${level}><a href="${href(p)}">${esc(p.title)}</a></h${level}>
@@ -31,6 +31,20 @@ async function sidebar(lang, exclude = 0) {
   return `<aside class="sidebar">${list(t.popular, popular)}${list(t.headlines, recent)}</aside>`;
 }
 
+async function brief(lang) {
+  const t = UI[lang];
+  const picks = (await Promise.all(Object.keys(CATEGORIES).map((k) => latest(lang, 1, { category: k })))).flat();
+  if (!picks.length) return '';
+  return `<section class="brief" id="brief"><div class="brief-head"><h2>${t.brief}</h2><p>${t.briefHint}</p></div>
+<div class="rings">${picks.map((p, i) => `<a class="ring c-${p.category}" href="${href(p)}" data-story="${i}"><span><i>${[...CATEGORIES[p.category][lang]][0]}</i></span>${CATEGORIES[p.category][lang]}</a>`).join('')}
+<a class="ring dice" href="/${lang}/surprise" rel="nofollow"><span><i>?</i></span>${t.surprise}</a></div>
+<dialog class="stories" aria-label="${t.brief}"><div class="bars">${picks.map(() => '<b></b>').join('')}</div>
+<button type="button" class="close" aria-label="${t.close}">✕</button>
+${picks.map((p) => `<article class="slide-card c-${p.category}" hidden><p class="kicker">${CATEGORIES[p.category][lang]}</p><h3>${esc(p.title)}</h3><p>${esc(p.summary)}</p>
+<a class="read" href="${href(p)}">${t.full} →</a></article>`).join('')}
+<button type="button" class="prev" aria-label="${t.newer}">‹</button><button type="button" class="next" aria-label="${t.older}">›</button></dialog></section>`;
+}
+
 async function home(lang) {
   const t = UI[lang];
   const rows = await latest(lang, 9);
@@ -39,13 +53,15 @@ async function home(lang) {
   const rest = rows.filter((p) => p.id !== lead?.id);
   const sections = (await Promise.all(Object.entries(CATEGORIES).map(async ([k, c]) => {
     const posts = await latest(lang, 4, { category: k });
-    return posts.length ? `<section><h2 class="heading"><a href="/${lang}/category/${k}">${c[lang]}</a><a class="more" href="/${lang}/category/${k}">${t.more} →</a></h2>
+    return posts.length ? `<section class="c-${k}"><h2 class="heading"><a href="/${lang}/category/${k}">${c[lang]}</a><a class="more" href="/${lang}/category/${k}">${t.more} →</a></h2>
 <div class="grid">${posts.map((p) => card(p, { summary: false })).join('')}</div></section>` : '';
   }))).join('');
   const welcome = `<div class="intro"><h1>${t.welcome}</h1><p>${t.soon}</p>
 <p><a href="/${lang}/about">${FOOTER_PAGES.about[lang]}</a> · <a href="/${lang}/editorial-policy">${FOOTER_PAGES['editorial-policy'][lang]}</a></p></div>
 <div class="tiles">${Object.entries(CATEGORIES).map(([k, c]) => `<a href="/${lang}/category/${k}">${c[lang]}</a>`).join('')}</div>`;
-  const body = !lead ? welcome : `<h1 class="sr">${t.latest}</h1>
+  const body = !lead ? welcome : `<div class="hello"><p data-greet="${esc(t.greetings)}">${t.hello}</p>
+<h1>${t.headlineA} <mark>${t.headlineB}</mark></h1></div>
+${await brief(lang)}
 <div class="hero">${card(lead, { kind: 'lead', level: 2, eager: true })}
 <div class="stack-cards">${rest.slice(0, 3).map((p) => card(p, { kind: 'row', summary: false })).join('')}</div></div>
 <div class="columns"><div>${rest.length > 3 ? `<section><h2 class="heading">${t.latest}</h2><div class="grid two">${rest.slice(3).map((p) => card(p)).join('')}</div></section>` : ''}
@@ -103,14 +119,14 @@ async function article(lang, slug) {
 <a href="https://twitter.com/intent/tweet?text=${title}&amp;url=${u}" target="_blank" rel="noopener">X</a>
 <a href="https://www.facebook.com/sharer/sharer.php?u=${u}" target="_blank" rel="noopener">Facebook</a>
 <button type="button" data-copy="${esc(address)}" data-done="${t.copied}">${t.copy}</button></div>`;
-  const body = `<div class="columns"><div><article class="story">
+  const body = `<div class="progress" aria-hidden="true"></div><div class="columns"><div><article class="story c-${p.category}">
 <p class="crumbs"><a href="/${lang}/">${t.home}</a> › <a href="/${lang}/category/${p.category}">${CATEGORIES[p.category][lang]}</a></p>
 <h1>${esc(p.title)}</h1>
-<p class="lede">${esc(p.summary)}</p>
+<div class="quick"><strong>${t.quick}</strong><p>${esc(p.summary)}</p></div>
 <div class="byline"><span class="avatar" aria-hidden="true">${esc([...p.author][0] || '')}</span>
 <p><strong>${t.by} ${esc(p.author)}</strong><span class="meta"><time datetime="${p.published_at}">${formatDate(p.published_at, lang)}</time>
 ${p.updated_at > p.published_at ? ` · ${t.updated} ${formatDate(p.updated_at, lang)}` : ''} · ${Math.max(1, Math.ceil(wordCount(p.body) / 200))} ${t.read}</span></p></div>
-${share}
+<div class="actions"><button type="button" class="listen" data-listen="${lang === 'hi' ? 'hi-IN' : 'en-IN'}" data-stop="${t.stop}" hidden>▶ ${t.listen}</button>${share}</div>
 ${image ? `<figure><img src="${esc(image)}" alt="${esc(p.image_alt)}"><figcaption>${esc(p.image_credit)}</figcaption></figure>` : ''}
 <div class="prose">${markdown(p.body)}</div>
 <section class="sources"><h2>${t.sources}</h2><ul>${sources.map((s) =>
@@ -197,6 +213,10 @@ export async function publicRoute(url) {
   const [, lang, rest] = m;
   if (!rest) return redirect(`/${lang}/`);
   if (rest === '/') return home(lang);
+  if (rest === '/surprise') {
+    const [p] = await col('posts').aggregate([{ $match: { ...LIVE, lang } }, { $sample: { size: 1 } }]).toArray();
+    return redirect(p ? encodeURI(postPath(p)) : `/${lang}/`);
+  }
   if (rest === '/feed.xml') return xml(await rss(lang));
   if (rest === '/search') {
     const q = (url.searchParams.get('q') || '').trim().slice(0, 100);
